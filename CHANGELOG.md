@@ -6,6 +6,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- add a system tray (StatusNotifierItem) icon with playback controls behind the new `tray` feature
+
 ## [0.4.2]
 
 ### Fixed

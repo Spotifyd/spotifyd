@@ -162,5 +162,7 @@ pub(crate) fn initial_state(
         player_event_program: config.onevent,
         #[cfg(feature = "dbus_mpris")]
         mpris_config: config.mpris,
+        #[cfg(feature = "tray")]
+        use_tray: config.use_tray,
     })
 }

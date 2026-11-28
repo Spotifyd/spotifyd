@@ -358,6 +358,18 @@ pub struct SharedConfigValues {
     #[serde(default)]
     autoplay: Option<bool>,
 
+    /// Show a system tray (StatusNotifierItem) icon with playback controls
+    #[cfg(feature = "tray")]
+    #[arg(
+        long,
+        default_missing_value("true"),
+        require_equals = true,
+        num_args(0..=1),
+        value_name = "BOOL"
+    )]
+    #[serde(alias = "use-tray")]
+    use_tray: Option<bool>,
+
     #[cfg(feature = "alsa_backend")]
     #[command(flatten)]
     #[serde(flatten)]
@@ -421,7 +433,7 @@ impl FileConfig {
 #[derive(Copy, Clone)]
 enum KnownConfigProblem {
     #[cfg_attr(
-        all(feature = "alsa_backend", feature = "dbus_mpris"),
+        all(feature = "alsa_backend", feature = "dbus_mpris", feature = "tray"),
         expect(dead_code)
     )]
     MissingFeature(&'static str),
@@ -440,6 +452,8 @@ fn get_known_config_problem(path: &serde_ignored::Path<'_>) -> Option<KnownConfi
             KnownConfigProblem::MissingFeature("dbus_mpris"),
             &["use_mpris", "dbus_type"],
         ),
+        #[cfg(not(feature = "tray"))]
+        (KnownConfigProblem::MissingFeature("tray"), &["use_tray"]),
         (
             KnownConfigProblem::UsernamePassword,
             &[
@@ -590,6 +604,8 @@ impl SharedConfigValues {
             autoplay
         });
 
+        #[cfg(feature = "tray")]
+        merge!(self; and other => {use_tray});
         #[cfg(feature = "dbus_mpris")]
         merge!(self.mpris_config; and other.mpris_config => {use_mpris, dbus_type});
         #[cfg(feature = "alsa_backend")]
@@ -637,6 +653,8 @@ pub(crate) struct SpotifydConfig {
     pub(crate) device_type: LSDeviceType,
     #[cfg(feature = "dbus_mpris")]
     pub(crate) mpris: MprisConfig,
+    #[cfg(feature = "tray")]
+    pub(crate) use_tray: bool,
     #[cfg(feature = "alsa_backend")]
     pub(crate) alsa_config: AlsaConfig,
 }
@@ -762,6 +780,8 @@ pub(crate) fn get_internal_config(config: CliConfig) -> SpotifydConfig {
         pid,
         #[cfg(feature = "dbus_mpris")]
         mpris: config.shared_config.mpris_config,
+        #[cfg(feature = "tray")]
+        use_tray: config.shared_config.use_tray.unwrap_or(true),
         #[cfg(feature = "alsa_backend")]
         alsa_config: config.shared_config.alsa_config,
     }

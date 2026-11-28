@@ -41,6 +41,7 @@ thiserror = "2.0"
 time = { version = "0.3.47", default-features = false, features = ["formatting"] }
 clap = { version = "4.5.23", features = ["derive"] }
 serde_ignored = "0.1.10"
+ksni = { version = "0.3.8", optional = true }
 
 [target.'cfg(unix)'.dependencies]
 daemonize = "0.5"
@@ -60,6 +61,7 @@ env_logger = "0.11"
 
 [features]
 alsa_backend = ["librespot-playback/alsa-backend", "dep:alsa"]
+tray = ["dep:ksni"]
 dbus_mpris = ["dep:dbus", "dep:dbus-tokio", "dep:dbus-crossroads"]
 default = ["alsa_backend", "pulseaudio_backend", "dbus_mpris"]
 portaudio_backend = ["librespot-playback/portaudio-backend"]
