@@ -26,6 +26,8 @@ mod no_mixer;
 mod oauth;
 mod process;
 mod setup;
+#[cfg(feature = "tray")]
+mod tray;
 mod utils;
 
 enum LogTarget {

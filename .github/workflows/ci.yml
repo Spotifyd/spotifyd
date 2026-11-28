@@ -62,7 +62,7 @@ jobs:
           - os: macos-latest
             features: portaudio_backend,rodio_backend
           - os: ubuntu-latest
-            features: alsa_backend,rodio_backend,dbus_mpris
+            features: alsa_backend,rodio_backend,dbus_mpris,tray
 
     steps:
       - name: Installing Rust toolchain

@@ -36,7 +36,7 @@ jobs:
           - artifact_type: default
             dbus: dbus_mpris
           - artifact_type: full
-            dbus: dbus_mpris
+            dbus: dbus_mpris,tray
           # Cross Compilation Targets
           - os: linux
             arch: armv7

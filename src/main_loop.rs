@@ -89,6 +89,8 @@ pub(crate) struct MainLoop {
     pub(crate) credentials_provider: CredentialsProvider,
     #[cfg(feature = "dbus_mpris")]
     pub(crate) mpris_config: MprisConfig,
+    #[cfg(feature = "tray")]
+    pub(crate) use_tray: bool,
 }
 
 struct ConnectionInfo<SpircTask: Future<Output = ()>> {
@@ -180,6 +182,11 @@ impl MainLoop {
             None
         };
 
+        #[cfg(feature = "tray")]
+        let tray = self
+            .use_tray
+            .then(|| crate::tray::TrayHandle::spawn(self.device_name.clone()));
+
         let mainloop_result: eyre::Result<()> = 'mainloop: loop {
             let connection = tokio::select!(
                 _ = &mut ctrl_c => {
@@ -197,6 +204,11 @@ impl MainLoop {
             tokio::pin!(spirc_task);
 
             let shared_spirc = Arc::new(connection.spirc);
+
+            #[cfg(feature = "tray")]
+            if let Some(ref tray) = tray {
+                tray.set_spirc(Some(shared_spirc.clone()));
+            }
 
             #[cfg(feature = "dbus_mpris")]
             if let Either::Left(mut dbus_server) = Either::as_pin_mut(dbus_server.as_mut())
@@ -250,6 +262,10 @@ impl MainLoop {
                         if let Some(ref tx) = mpris_event_tx {
                             tx.send(event.clone()).unwrap();
                         }
+                        #[cfg(feature = "tray")]
+                        if let Some(ref tray) = tray {
+                            tray.player_event(event.clone());
+                        }
                         if let Some(ref cmd) = self.player_event_program {
                             match spawn_program_on_event(&self.shell, cmd, event) {
                                 Ok(child) => running_event_program = Box::pin(child.wait().fuse()),
@@ -267,6 +283,10 @@ impl MainLoop {
                         }
                     }
                 )
+            }
+            #[cfg(feature = "tray")]
+            if let Some(ref tray) = tray {
+                tray.set_spirc(None);
             }
             #[cfg(feature = "dbus_mpris")]
             if let Either::Left(dbus_server) = Either::as_pin_mut(dbus_server.as_mut())
