@@ -391,11 +391,11 @@ pub struct MprisConfig {
 #[cfg(feature = "alsa_backend")]
 #[derive(Debug, Default, Clone, Deserialize, Args, PartialEq, Eq)]
 pub struct AlsaConfig {
-    /// The control device
+    /// The ALSA playback volume control (defaults to Master)
     #[arg(long)]
     pub(crate) control: Option<String>,
 
-    /// The mixer to use
+    /// The ALSA device used for volume control (defaults to --device or "default")
     #[arg(long)]
     pub(crate) mixer: Option<String>,
 }
