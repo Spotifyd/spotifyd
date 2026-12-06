@@ -29,7 +29,7 @@ To reduce bandwidth usage or increase quality, you can play with the bitrate.
 
 In most cases, leaving this at the default (`softvol`) should be fine.
 
-If you want your `spotifyd` volume to be synchronized with an output device's hardware volume, you can set this to `alsa` or `alsa_linear`. In both cases, you might also want to set the `mixer` device to set which device's volume should be changed.
+If you want your `spotifyd` volume to be synchronized with an output device's hardware volume, set this to `alsa` or `alsa_linear`. Use `--mixer` / `mixer` to select the ALSA device for volume control. If omitted, it uses `device`, or `default` if neither is set. Use `--control` / `control` to select the playback volume control on that device, such as `PCM` or `Digital`. The default control is `Master`.
 
 If you want to prevent the user to be able to adjust the volume, set this instead to `none`.
 
