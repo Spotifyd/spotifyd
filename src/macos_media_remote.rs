@@ -1,44 +1,21 @@
 #![cfg(all(target_os = "macos", feature = "macos_media_remote"))]
 
-use cocoa::appkit::{NSApp, NSApplication, NSApplicationActivationPolicyAccessory};
+mod app_lifecycle;
+mod metadata;
+mod playback_snapshot;
+
+pub(crate) use app_lifecycle::{ensure_nsapplication, run_event_loop};
+
 use librespot_connect::Spirc;
-use librespot_metadata::audio::UniqueFields;
 use librespot_playback::player::PlayerEvent;
 use log::{debug, error};
+use metadata::artist_and_album;
+use playback_snapshot::PlaybackSnapshot;
 use souvlaki::{
     MediaControlEvent, MediaControls, MediaMetadata, MediaPlayback, MediaPosition, PlatformConfig,
 };
 use std::sync::Arc;
 use std::time::{Duration, Instant};
-
-/// Registers this process as a real (backgrounded, dock-less) Cocoa
-/// application. Without this, spotifyd is just a bare process making raw
-/// `MPNowPlayingInfoCenter` calls -- it can win the Now Playing slot on a
-/// cold start when nothing else is claiming it, but macOS's MediaRemote
-/// arbitration won't let a non-app process reclaim the slot once it's lost
-/// it to a real app (e.g. Music.app, another Spotify Connect client). This
-/// must run once, before any other AppKit/MediaRemote call.
-pub(crate) fn ensure_nsapplication() {
-    unsafe {
-        let app = NSApp();
-        app.setActivationPolicy_(NSApplicationActivationPolicyAccessory);
-    }
-}
-
-/// Runs the Cocoa event loop on the calling thread, forever. Must be called
-/// from the real OS main thread, after `ensure_nsapplication`. This is what
-/// actually keeps spotifyd's Now Playing claim reclaimable -- without a live
-/// run loop behind it, `MPNowPlayingInfoCenter` registration is a dead claim
-/// macOS won't hand back once another app takes it. All of spotifyd's actual
-/// work (tokio runtime, Spotify Connect, playback) runs on a separate thread
-/// spawned before this is called; this thread never returns.
-pub(crate) fn run_event_loop() -> ! {
-    unsafe {
-        let app = NSApp();
-        app.run();
-    }
-    unreachable!("NSApplication::run never returns")
-}
 
 /// Bridges spotifyd's playback state directly into macOS's native Now Playing
 /// system (MPNowPlayingInfoCenter / MPRemoteCommandCenter), so spotifyd shows
@@ -59,16 +36,6 @@ pub(crate) struct MacosMediaRemote {
     /// regardless of transport state. `None` once genuinely stopped, since
     /// there's no active session to keep alive at that point.
     last_playback: Option<PlaybackSnapshot>,
-}
-
-#[derive(Clone, Copy)]
-struct PlaybackSnapshot {
-    is_playing: bool,
-    /// Track position as of `captured_at`. For a playing track this is
-    /// extrapolated forward by elapsed wall-clock time in `tick`; for a
-    /// paused track it's used as-is, since position doesn't advance.
-    position: Duration,
-    captured_at: Instant,
 }
 
 impl MacosMediaRemote {
@@ -153,14 +120,14 @@ impl MacosMediaRemote {
         let Some(snapshot) = self.last_playback else {
             return;
         };
+        let position = snapshot.extrapolated_position();
         if snapshot.is_playing {
-            let position = snapshot.position + snapshot.captured_at.elapsed();
             self.push_playback(MediaPlayback::Playing {
                 progress: Some(MediaPosition(position)),
             });
         } else {
             self.push_playback(MediaPlayback::Paused {
-                progress: Some(MediaPosition(snapshot.position)),
+                progress: Some(MediaPosition(position)),
             });
         }
     }
@@ -177,20 +144,7 @@ impl MacosMediaRemote {
                     .max_by_key(|cover| cover.width)
                     .map(|cover| cover.url.clone());
 
-                let (artist, album) = match &audio_item.unique_fields {
-                    UniqueFields::Track { artists, album, .. } => (
-                        Some(
-                            artists
-                                .iter()
-                                .map(|a| a.name.clone())
-                                .collect::<Vec<_>>()
-                                .join(", "),
-                        ),
-                        Some(album.clone()),
-                    ),
-                    UniqueFields::Local { artists, album, .. } => (artists.clone(), album.clone()),
-                    UniqueFields::Episode { show_name, .. } => (Some(show_name.clone()), None),
-                };
+                let (artist, album) = artist_and_album(&audio_item.unique_fields);
                 self.artist = artist;
                 self.album = album;
 
