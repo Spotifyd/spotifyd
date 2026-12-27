@@ -232,6 +232,11 @@ pub struct CliConfig {
     #[arg(long)]
     pub no_daemon: bool,
 
+    /// Run the daemon without logging to syslog
+    #[cfg(unix)]
+    #[arg(long, conflicts_with = "no_daemon")]
+    pub no_syslog: bool,
+
     /// Path to PID file.
     #[cfg(unix)]
     #[arg(long, value_name = "PATH")]

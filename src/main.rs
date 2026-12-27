@@ -31,6 +31,17 @@ mod utils;
 enum LogTarget {
     Terminal,
     Syslog,
+    #[cfg(unix)]
+    Disabled,
+}
+
+#[cfg(unix)]
+fn daemon_log_target(config: &CliConfig) -> LogTarget {
+    if config.no_syslog {
+        LogTarget::Disabled
+    } else {
+        LogTarget::Syslog
+    }
 }
 
 fn setup_logger(log_target: LogTarget, verbose: u8) -> eyre::Result<()> {
@@ -65,6 +76,8 @@ fn setup_logger(log_target: LogTarget, verbose: u8) -> eyre::Result<()> {
                 })
                 .chain(std::io::stdout())
         }
+        #[cfg(unix)]
+        LogTarget::Disabled => return Ok(()),
         #[cfg(unix)]
         LogTarget::Syslog => {
             let log_format = syslog::Formatter3164 {
@@ -128,7 +141,7 @@ fn run_daemon(mut cli_config: CliConfig) -> eyre::Result<()> {
     let log_target = if is_daemon {
         #[cfg(unix)]
         {
-            LogTarget::Syslog
+            daemon_log_target(&cli_config)
         }
         #[cfg(target_os = "windows")]
         {
@@ -228,4 +241,16 @@ fn run_daemon(mut cli_config: CliConfig) -> eyre::Result<()> {
         let initial_state = setup::initial_state(internal_config)?;
         initial_state.run().await
     })
+}
+
+#[cfg(unix)]
+#[test]
+fn daemon_syslog_is_opt_out() {
+    let default = CliConfig::try_parse_from(["spotifyd"]).unwrap();
+    assert!(matches!(daemon_log_target(&default), LogTarget::Syslog));
+
+    let quiet = CliConfig::try_parse_from(["spotifyd", "--no-syslog"]).unwrap();
+    assert!(matches!(daemon_log_target(&quiet), LogTarget::Disabled));
+
+    assert!(CliConfig::try_parse_from(["spotifyd", "--no-daemon", "--no-syslog"]).is_err());
 }
